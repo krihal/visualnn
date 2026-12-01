@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VisualNN</title>
+<link rel="stylesheet" href="style.css?v=2">
+</head>
+<body>
+<header>
+  <h1>Visual<span>NN</span></h1>
+  <nav>
+    <button class="on" data-tab="basics">1 · Basics</button>
+    <button data-tab="mlp">2 · Backprop</button>
+    <button data-tab="tf">3 · Transformer</button>
+  </nav>
+</header>
+
+<main>
+<section id="tab-basics">
+  <div class="intro">Start here. Five small experiments, no jargon assumed: what a neuron computes, how it draws a line, what loss is, how learning is just rolling downhill, and why we stack layers.</div>
+  <article class="card"><h3><span class="num">A</span>One neuron = weighted sum + squash</h3>
+    <div class="desc">A neuron multiplies each input by a <b>weight</b> (how much it cares about that input), adds them up with a <b>bias</b> (its default leaning), then passes the total <i>z</i> through an <b>activation function</b>. That is the entire building block. Drag the sliders and watch z and the output change.</div><div id="bs-a"></div></article>
+  <article class="card"><h3><span class="num">B</span>A neuron draws a line, and can learn it</h3>
+    <div class="desc">With two inputs, a neuron splits the plane with a straight line: one side outputs ≈1, the other ≈0. Weights tilt the line, bias shifts it. Pick AND/OR and fit the line by hand, then press <b>Learn</b> and watch it do the same automatically. Then try <b>XOR</b>.</div><div id="bs-b"></div></article>
+  <article class="card"><h3><span class="num">C</span>Loss: measuring how wrong we are</h3>
+    <div class="desc">To improve a model you first need a score. Here a neuron with one input fits a straight line <i>ŷ = w·x + b</i> through five points. The <b>loss</b> is the average squared miss.</div><div id="bs-l"></div></article>
+  <article class="card"><h3><span class="num">D</span>Learning = walking downhill</h3>
+    <div class="desc">“Training” means finding weights that make the <b>loss</b> (error) small. With one weight the loss is a curve. The <b>slope</b> at the current w tells which way is downhill, so repeatedly step against it: <b>gradient descent</b>.</div><div id="bs-c"></div></article>
+  <article class="card"><h3><span class="num">E</span>Two layers solve what one neuron can't (XOR)</h3>
+    <div class="desc">Back to the problem from B. Stack neurons: a <b>hidden layer</b> of two neurons feeds an output neuron. Set the nine weights yourself, load the hand-made solution, or let gradient descent find one. Next tab: how backprop finds the gradients for such stacks.</div><div id="bs-x"></div></article>
+</section>
+
+<section id="tab-mlp" hidden>
+  <div class="intro">A small neural network learns to classify 2-D points. Step through <b>one sample</b> to see forward pass → loss → backpropagation → weight update, or hit <b>Train</b> to watch it learn the whole dataset.</div>
+  <div class="grid">
+    <div class="left">
+      <div class="panel">
+        <div id="stages" class="stages"></div>
+        <div class="scroll"><svg id="net" class="net"></svg></div>
+        <div class="hint muted small">↔ swipe the network sideways to see all layers</div>
+        <div class="bar-row">
+          <button id="btn-sample">New sample</button>
+          <button id="btn-next" class="primary">Next step ▶</button>
+          <span class="spacer"></span>
+          <label class="radio"><input type="radio" name="view" value="fwd" checked> Weights &amp; activations</label>
+          <label class="radio"><input type="radio" name="view" value="grad"> Gradients (δ)</label>
+        </div>
+      </div>
+      <div class="panel" id="explain"></div>
+    </div>
+    <div class="right">
+      <div class="panel controls">
+        <label>Dataset
+          <select id="ds"><option value="xor">XOR</option><option value="circle">Circle</option><option value="blobs">Two blobs</option><option value="spiral">Spiral</option></select></label>
+        <label>Hidden layers <input id="hidden" value="4,3" size="6" title="comma-separated sizes, 1–8 each, up to 4 layers"></label>
+        <label>Activation
+          <select id="act"><option value="tanh">tanh</option><option value="relu">ReLU</option><option value="sigmoid">sigmoid</option></select></label>
+        <label>Learning rate <input id="lr" type="range" min="0.01" max="2" step="0.01" value="0.3"> <b id="lr-val">0.30</b></label>
+        <label>Speed <input id="speed" type="range" min="1" max="20" value="3"></label>
+        <div class="bar-row"><button id="btn-train" class="primary">▶ Train</button><button id="btn-build">New network</button></div>
+      </div>
+      <div class="panel">
+        <canvas id="plot" width="264" height="264"></canvas>
+        <div class="muted small">Background = network output (blue 0 → orange 1). Click a dot to pick it as the sample.</div>
+        <canvas id="loss" width="264" height="90"></canvas>
+        <div id="stats" class="muted small"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="tab-tf" hidden>
+  <div class="intro">One transformer decoder block with <b>random weights</b>, so you can see every matrix a real model computes. Type a sentence and follow the numbers from tokens to next-word probabilities.</div>
+  <div class="panel toolbar">
+    <input id="tf-text" type="text" spellcheck="false" placeholder="type a sentence (max 12 tokens)">
+    <label>Heads <select id="tf-heads"><option>1</option><option selected>2</option><option>4</option></select></label>
+    <label class="radio"><input type="checkbox" id="tf-scale" checked> scale by √d<sub>k</sub></label>
+    <label class="radio"><input type="checkbox" id="tf-mask" checked> causal mask</label>
+    <button id="tf-seed">New random weights</button>
+  </div>
+  <div id="tf-out"></div>
+</section>
+</main>
+<script src="nn.js?v=2" defer></script>
+<script src="basics.js?v=2" defer></script>
+<script src="mlp-ui.js?v=2" defer></script>
+<script src="tf.js?v=2" defer></script>
+<script src="glossary.js?v=2" defer></script>
+<script src="main.js?v=2" defer></script>
+</body>
+</html>
