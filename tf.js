@@ -7,7 +7,7 @@ const $ = (s) => document.querySelector(s);
 const D = 8, DFF = 16;
 const COMMON = ["the", "a", "and", "of", "to", "in", "is", "it", "was", "on", "cat", "dog", "sat", "ran", "mat", "he", "she", "that", "with", ".", ","];
 let last = null;
-const st = { text: "the cat sat on the mat because it was tired", seed: 3, heads: 2, scale: true, causal: true, q: null, head: 0, temp: 1 };
+const st = { text: "the cat sat on the mat because it was tired", seed: 3, heads: 2, scale: true, causal: true, q: null, head: 0, temp: 1, merges: null, timer: null };
 
 // ---------- linear algebra on arrays of arrays ----------
 const matmul = (A, B) => A.map((r) => B[0].map((_, j) => r.reduce((s, v, k) => s + v * B[k][j], 0)));
@@ -26,6 +26,47 @@ const posEnc = (n) => Array.from({ length: n }, (_, p) => Array.from({ length: D
 }));
 
 function tokenize(text) { return (text.toLowerCase().match(/[a-z0-9']+|[^\sa-z0-9']/g) || []).slice(0, 12); }
+
+// ---------- toy byte-pair encoding (BPE) ----------
+// Trained once, in the browser, on a small built-in text. "▁" marks the start of a word (a space).
+const BPE_CORPUS = `the cat sat on the mat. the dog sat on the log. the cat and the dog ran to the park. they were walking and talking and running in the sun.
+she believed it was unbelievable that he was tired. he was thinking about learning and teaching. the teacher was teaching the students about tokens and tokenization.
+we are learning how a computer is reading and writing text. the rain in spain stays mainly in the plain. unhappy, unlikely, undone: the unknown is not unusual.
+the walker walked, the talker talked, the runner ran. looking, cooking, jumping, playing, working, singing. a token is a piece of text, and the model reads tokens, not letters.
+nation, station, action, information, translation, generation, creation. it was cold and the wind was blowing, the children were playing in the garden with their friends,
+and everyone was happy to be there. the quick brown fox jumps over the lazy dog. another day, another word, another token, another piece of the sentence.
+the cat sat on the mat because it was tired. the dog sat on the mat because it was cold. because it was late, the tired cat sat on the mat.`;
+
+const mergePair = (sym, a, b) => { const o = []; for (let i = 0; i < sym.length; i++) { if (sym[i] === a && sym[i + 1] === b) { o.push(a + b); i++; } else o.push(sym[i]); } return o; };
+function trainBPE(text, k) {
+  const freq = new Map();
+  for (const w of text.toLowerCase().match(/[a-z']+/g)) freq.set(w, (freq.get(w) || 0) + 1);
+  const words = [...freq].map(([w, c]) => ({ sym: ["▁", ...w], c }));
+  const merges = [];
+  for (let i = 0; i < k; i++) {
+    const pairs = new Map();
+    for (const { sym, c } of words) for (let j = 0; j < sym.length - 1; j++) { const key = sym[j] + "\0" + sym[j + 1]; pairs.set(key, (pairs.get(key) || 0) + c); }
+    let best = null, bc = 1;
+    for (const [key, c] of pairs) if (c > bc) { best = key; bc = c; }
+    if (!best) break;
+    const [a, b] = best.split("\0");
+    merges.push([a, b, bc]);
+    for (const w of words) w.sym = mergePair(w.sym, a, b);
+  }
+  return merges;
+}
+const BPE = trainBPE(BPE_CORPUS, 120);
+const bpeWord = (word, n) => { let sym = ["▁", ...word]; for (let i = 0; i < n && i < BPE.length; i++) sym = mergePair(sym, BPE[i][0], BPE[i][1]); return sym; };
+
+function bpeView(words) {
+  const n = st.merges, toks = words.flatMap((w) => bpeWord(w, n));
+  const chars = words.reduce((a, w) => a + w.length, 0), pieces = toks.length;
+  const chips = toks.map((t) => `<span class="bt">${t.replace(/^▁/, "<i>▁</i>")}</span>`).join("");
+  const last = n > 0 ? `last merge #${n}: <code>${BPE[n - 1][0]}</code> + <code>${BPE[n - 1][1]}</code> → <code>${BPE[n - 1][0] + BPE[n - 1][1]}</code> <span class="muted">(seen ${BPE[n - 1][2]}× in the training text)</span>` : "No merges yet: every character is its own token.";
+  return `<div class="bpe">${chips}</div>
+    <p class="note">${last}</p>
+    <p><b>${pieces}</b> sub-word tokens for <b>${words.length}</b> words (${chars} letters). ${n === 0 ? "" : `Whole-word tokenisation would use ${words.length}; characters alone would use ${chars + words.length}.`}</p>`;
+}
 
 function run(tokens) {
   const r = rng(st.seed * 101 + st.heads);
@@ -87,6 +128,7 @@ const fig = (cap, svg) => `<figure><div class="scroll">${svg}</div><figcaption>$
 
 // ---------- main render ----------
 function render() {
+  if (st.timer) { clearInterval(st.timer); st.timer = null; }
   const tokens = tokenize(st.text);
   const root = $("#tf-out");
   if (tokens.length < 2) { root.innerHTML = `<p class="muted">Type at least two words.</p>`; return; }
@@ -95,11 +137,19 @@ function render() {
   const m = run(tokens), rl = tokens, q = st.q, h = m.heads[st.head];
   let html = "";
 
-  html += `<div class="flow">${[["s1", "Tokens"], ["s2", "Embed + position"], ["s3", "Self-attention"], ["s4", "Add & Norm"], ["s5", "Feed-forward"], ["s6", "Add & Norm"], ["s7", "Next-token"]]
+  html += `<div class="flow">${[["s1", "Tokens"], ["s1b", "Sub-words"], ["s2", "Embed + position"], ["s3", "Self-attention"], ["s4", "Add & Norm"], ["s5", "Feed-forward"], ["s6", "Add & Norm"], ["s7", "Next-token"]]
     .map(([id, n]) => `<a href="#${id}">${n}</a>`).join("<i>→</i>")}</div>`;
 
   html += card("s1", 1, "Tokens", `Text is cut into tokens (here: words and punctuation). Each gets an id. <b>Click a token</b> to choose the query token studied below.`,
     `<div class="tokens">${tokens.map((t, i) => `<button class="tok ${i === q ? "sel" : ""}" data-q="${i}"><small>${i}</small>${t}</button>`).join("")}</div>`);
+
+  if (st.merges == null || st.merges > BPE.length) st.merges = BPE.length;
+  html += card("s1b", "1b", "Sub-word tokens (BPE)",
+    `Real models rarely use whole words. <b>Byte-pair encoding</b> starts from single characters and repeatedly merges the most frequent adjacent pair into one new token. Common words end up as one token; rare or new words are split into reusable pieces, so the model never meets an “unknown word”.
+     Drag <b>merges applied</b> from 0 (just characters) up to all ${BPE.length}, or press play. “▁” marks the start of a word. This toy was trained on a tiny built-in text; real tokenizers learn tens of thousands of merges from huge corpora. <b>Try typing a long or odd word above</b> (“unbelievable”, “tokenization”, “zzyzx”).
+     The rest of this page keeps whole-word tokens so the matrices stay readable.`,
+    `<div class="ctl2"><label class="inl">merges applied <input type="range" id="tf-merges" min="0" max="${BPE.length}" value="${st.merges}"> <b id="tf-merges-v">${st.merges}</b></label> <button id="tf-play">▶ Play</button></div>
+     <div id="tf-bpe">${bpeView(tokens)}</div>`);
 
   html += card("s2", 2, "Embedding + positional encoding",
     `Every token id is looked up in an embedding table → a vector of d<sub>model</sub> = ${D} numbers (learned in a real model, random here). Attention has no notion of order, so a <b>position vector</b> (sin/cos waves of different frequencies) is added: <code>X = E + PE</code>.`,
@@ -168,6 +218,22 @@ function arcDiagram(labels, w, q) {
   return s + "</svg>";
 }
 
+function setMerges(n, moveSlider) {
+  st.merges = n;
+  $("#tf-merges-v").textContent = n;
+  if (moveSlider) $("#tf-merges").value = n;
+  $("#tf-bpe").innerHTML = bpeView(tokenize(st.text));
+}
+function playBPE() {
+  if (st.timer) { clearInterval(st.timer); st.timer = null; $("#tf-play").textContent = "▶ Play"; return; }
+  if (st.merges >= BPE.length) setMerges(0, true);
+  $("#tf-play").textContent = "⏸ Pause";
+  st.timer = setInterval(() => {
+    if (st.merges >= BPE.length) { clearInterval(st.timer); st.timer = null; $("#tf-play").textContent = "▶ Play"; return; }
+    setMerges(st.merges + 1, true);
+  }, 140);
+}
+
 function initTF() {
   const root = $("#tf-out");
   $("#tf-text").oninput = (e) => { st.text = e.target.value; render(); };
@@ -177,9 +243,11 @@ function initTF() {
   $("#tf-mask").onchange = (e) => { st.causal = e.target.checked; render(); };
   root.addEventListener("click", (e) => {
     const q = e.target.closest("[data-q]"), hd = e.target.closest("[data-head]");
+    if (e.target.closest("#tf-play")) { playBPE(); return; }
     if (q) { st.q = +q.dataset.q; render(); } else if (hd) { st.head = +hd.dataset.head; render(); }
   });
   root.addEventListener("input", (e) => {
+    if (e.target.id === "tf-merges") { if (st.timer) { clearInterval(st.timer); st.timer = null; } setMerges(+e.target.value, false); return; }
     if (e.target.id === "tf-temp") { st.temp = +e.target.value; $("#tf-temp-v").textContent = st.temp.toFixed(2); $("#tf-bars").innerHTML = bars(last, st.q); }
   });
   $("#tf-text").value = st.text;

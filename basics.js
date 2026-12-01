@@ -218,7 +218,34 @@ function drawX() {
     <p class="note">One line can't do XOR, but two neurons each draw a line, and a third neuron combines them. The hand-made solution: h1 ≈ OR, h2 ≈ NAND, output = h1 AND h2. A hidden layer <b>bends the space</b> so the problem becomes separable. “Learn” finds a solution with backprop (from some random starts it gets stuck: press Random and retry, which is a real thing in deep learning too).</p>`;
 }
 
-function initBasics() { initA(); initB(); initL(); initC(); initX(); }
+// ---------------- F: softmax + cross-entropy ----------------
+const FN = ["cat", "dog", "bird"], FS = { z: [2.0, 1.0, -1.0], target: 0 };
+const fSoft = () => { const m = Math.max(...FS.z), e = FS.z.map((v) => Math.exp(v - m)), s = e.reduce((a, c) => a + c, 0); return e.map((v) => v / s); };
+function initF() {
+  $("#bs-f").innerHTML = `<div class="ctl">${FS.z.map((v, i) => slider("f-" + i, "score: " + FN[i], -5, 5, v)).join("")}
+    <label class="sl"><span>true answer</span><select id="f-t">${FN.map((n, i) => `<option value="${i}">${n}</option>`).join("")}</select></label>
+    <div class="bar-row"><button id="f-step">Learn 1 step</button><button id="f-reset">Reset</button></div></div><div id="f-out"></div>`;
+  const sync = () => FS.z.forEach((v, i) => setSlider("f-" + i, Math.max(-5, Math.min(5, v))));
+  FS.z.forEach((_, i) => { const el = $("#f-" + i); el.oninput = () => { FS.z[i] = +el.value; $("#f-" + i + "-v").textContent = (+el.value).toFixed(2); drawF(); }; });
+  $("#f-t").onchange = (e) => { FS.target = +e.target.value; drawF(); };
+  $("#f-step").onclick = () => { const p = fSoft(); FS.z = FS.z.map((v, i) => v - 0.8 * (p[i] - (i === FS.target ? 1 : 0))); sync(); drawF(); };
+  $("#f-reset").onclick = () => { FS.z = [2, 1, -1]; sync(); drawF(); };
+  drawF();
+}
+function drawF() {
+  const p = fSoft(), t = FS.target, loss = -Math.log(Math.max(p[t], 1e-12));
+  const rows = FN.map((n, i) => {
+    const g = p[i] - (i === t ? 1 : 0);
+    return `<tr class="${i === t ? "tgt" : ""}"><td>${n}${i === t ? " ✓" : ""}</td><td>${f2(FS.z[i])}</td><td><div class="bar"><i style="width:${(p[i] * 100).toFixed(1)}%"></i></div> ${(p[i] * 100).toFixed(1)}%</td>
+      <td style="color:${g < 0 ? "#34d399" : "#f43f5e"}">${g > 0 ? "+" : ""}${g.toFixed(3)} ${g < 0 ? "(raise this score)" : "(lower this score)"}</td></tr>`;
+  }).join("");
+  $("#f-out").innerHTML = `<div class="scroll"><table class="tbl"><tr><th>class</th><th>score (logit)</th><th>softmax probability</th><th>gradient p − y</th></tr>${rows}</table></div>
+    <div class="math">p = softmax(scores) = e<sup>score</sup> / Σ e<sup>score</sup><br>loss = −log(p<sub>${FN[t]}</sub>) = −log(${f2(p[t])}) = <b>${f2(loss)}</b></div>
+    <p class="note">${p[t] < 0.1 ? "<b class='warn'>Confidently wrong:</b> the model gave the true answer only " + (p[t] * 100).toFixed(1) + "% so the loss is large. " : ""}Cross-entropy only looks at the probability given to the right answer: certain and right → loss ≈ 0; certain and wrong → loss shoots up. Its gradient is beautifully simple, <b>p − y</b> (probability minus 1 for the true class, 0 for the others), and it does <i>not</i> fade when the model is confidently wrong, unlike squared error with a sigmoid. Tabs 1–3 used squared error to keep things small; <b>language models use exactly this</b>: softmax over the whole vocabulary, cross-entropy against the real next token.</p>`;
+}
+
+
+function initBasics() { initA(); initB(); initL(); initC(); initX(); initF(); }
 
 (window.VNN = window.VNN || {}).initBasics = initBasics;
 })();

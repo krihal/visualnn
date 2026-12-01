@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>VisualNN</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header>
@@ -13,12 +13,13 @@
     <button class="on" data-tab="basics">1 · Basics</button>
     <button data-tab="mlp">2 · Backprop</button>
     <button data-tab="tf">3 · Transformer</button>
+    <button data-tab="lm">4 · Train it</button>
   </nav>
 </header>
 
 <main>
 <section id="tab-basics">
-  <div class="intro">Start here. Five small experiments, no jargon assumed: what a neuron computes, how it draws a line, what loss is, how learning is just rolling downhill, and why we stack layers.</div>
+  <div class="intro">Start here. Six small experiments, no jargon assumed: what a neuron computes, how it draws a line, what loss is, how learning is just rolling downhill, why we stack layers, and how a model picks one of many answers.</div>
   <article class="card"><h3><span class="num">A</span>One neuron = weighted sum + squash</h3>
     <div class="desc">A neuron multiplies each input by a <b>weight</b> (how much it cares about that input), adds them up with a <b>bias</b> (its default leaning), then passes the total <i>z</i> through an <b>activation function</b>. That is the entire building block. Drag the sliders and watch z and the output change.</div><div id="bs-a"></div></article>
   <article class="card"><h3><span class="num">B</span>A neuron draws a line, and can learn it</h3>
@@ -29,6 +30,8 @@
     <div class="desc">“Training” means finding weights that make the <b>loss</b> (error) small. With one weight the loss is a curve. The <b>slope</b> at the current w tells which way is downhill, so repeatedly step against it: <b>gradient descent</b>.</div><div id="bs-c"></div></article>
   <article class="card"><h3><span class="num">E</span>Two layers solve what one neuron can't (XOR)</h3>
     <div class="desc">Back to the problem from B. Stack neurons: a <b>hidden layer</b> of two neurons feeds an output neuron. Set the nine weights yourself, load the hand-made solution, or let gradient descent find one. Next tab: how backprop finds the gradients for such stacks.</div><div id="bs-x"></div></article>
+  <article class="card"><h3><span class="num">F</span>Many answers: softmax and cross-entropy</h3>
+    <div class="desc">Yes/no is easy, but a language model must choose among thousands of possible next tokens. The network outputs one score per option; <b>softmax</b> turns the scores into probabilities that add to 100%, and <b>cross-entropy</b> scores how much probability landed on the right answer. Move the scores, change the true answer, and watch the loss and gradient.</div><div id="bs-f"></div></article>
 </section>
 
 <section id="tab-mlp" hidden>
@@ -81,12 +84,17 @@
   </div>
   <div id="tf-out"></div>
 </section>
+<section id="tab-lm" hidden>
+  <div class="intro">Tab 3 showed a transformer with random weights. Here one actually <b>learns</b>: a tiny GPT-style model is trained live in your browser to predict the next character. Everything is hand-written: the forward pass, backpropagation through attention, and the Adam optimizer.</div>
+  <div id="lm-root"></div>
+</section>
 </main>
-<script src="nn.js?v=2" defer></script>
-<script src="basics.js?v=2" defer></script>
-<script src="mlp-ui.js?v=2" defer></script>
-<script src="tf.js?v=2" defer></script>
-<script src="glossary.js?v=2" defer></script>
-<script src="main.js?v=2" defer></script>
+<script src="nn.js?v=5" defer></script>
+<script src="basics.js?v=5" defer></script>
+<script src="mlp-ui.js?v=5" defer></script>
+<script src="tf.js?v=5" defer></script>
+<script src="glossary.js?v=5" defer></script>
+<script src="lm.js?v=5" defer></script>
+<script src="main.js?v=5" defer></script>
 </body>
 </html>

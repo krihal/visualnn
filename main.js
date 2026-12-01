@@ -1,13 +1,14 @@
 (function () {
 "use strict";
 
-const { initBasics, initMLP, initTF, initGlossary } = window.VNN;
+const { initBasics, initMLP, initTF, initLM, initGlossary } = window.VNN;
 initBasics();
 initMLP();
 initTF();
+initLM();
 initGlossary();
 
-const TABS = ["basics", "mlp", "tf"];
+const TABS = ["basics", "mlp", "tf", "lm"];
 const showTab = (name) => {
   document.querySelectorAll("nav button").forEach((x) => x.classList.toggle("on", x.dataset.tab === name));
   for (const t of TABS) document.querySelector("#tab-" + t).hidden = name !== t;

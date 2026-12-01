@@ -7,7 +7,7 @@ step, no dependencies.
 ## Tabs
 
 1. **Basics** – one neuron, a neuron drawing a decision line (AND/OR/XOR), what loss is,
-   gradient descent on one weight, and a hidden layer solving XOR. Hover (or tap) the
+   gradient descent on one weight, and a hidden layer solving XOR. Also softmax + cross-entropy. Hover (or tap) the
    dotted-underlined words for explanations.
 2. **Backprop playground** – small MLP on 2-D datasets. Step one sample through forward
    pass → loss → backward pass (δ and gradient per weight, with real numbers) → update,
@@ -15,6 +15,9 @@ step, no dependencies.
 3. **Transformer walkthrough** – one decoder block with random weights: embeddings +
    positional encoding, Q/K/V per head, scaled scores, causal mask, softmax attention,
    residual + LayerNorm, FFN, next-token probabilities.
+
+4. **Train it** – a tiny GPT-style language model trained live in the browser with a
+   hand-written autograd engine and Adam. Watch the loss fall and attention patterns appear.
 
 Works on phones too.
 
@@ -32,5 +35,6 @@ If you update the files and a browser shows stale behaviour, hard-reload, or bum
 - `basics.js` – Basics tab
 - `nn.js` – seeded RNG, datasets, MLP with explicit backprop
 - `mlp-ui.js` – Backprop playground
-- `tf.js` – Transformer walkthrough
+- `tf.js` – Transformer walkthrough (incl. a toy BPE tokenizer)
+- `lm.js` – autograd engine, tiny transformer, Adam, and the "Train it" tab
 - `glossary.js` – hover/tap term explanations
